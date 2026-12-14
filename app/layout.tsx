@@ -1,24 +1,40 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import PwaRegister from "./pwa-register";
 
 export const metadata: Metadata = {
-  title: "Habit OS — Make today count",
+  title: {
+    default: "Habit OS 2.0",
+    template: "%s | Habit OS 2.0"
+  },
   description: "A calmer, smarter personal operating system for students.",
-  applicationName: "Habit OS",
-  appleWebApp: { capable: true, statusBarStyle: "default", title: "Habit OS" }
+  applicationName: "Habit OS 2.0",
+  manifest: "/manifest.webmanifest",
+  icons: {
+    icon: "/icon.svg",
+    shortcut: "/icon.svg",
+    apple: "/icon.svg"
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "Habit OS"
+  }
 };
 
 export const viewport: Viewport = {
   themeColor: "#10131c",
   width: "device-width",
-  initialScale: 1,
-  maximumScale: 1
+  initialScale: 1
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <PwaRegister />
+        {children}
+      </body>
     </html>
   );
 }
