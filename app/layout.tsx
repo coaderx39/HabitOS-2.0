@@ -11,9 +11,9 @@ export const metadata: Metadata = {
   applicationName: "Habit OS 2.0",
   manifest: "/manifest.webmanifest",
   icons: {
-    icon: "/icons/habit-os-192.png",
-    shortcut: "/icons/habit-os-192.png",
-    apple: "/icons/habit-os-192.png"
+    icon: "/icon-192.png",
+    shortcut: "/icon-192.png",
+    apple: "/apple-touch-icon.png"
   },
   appleWebApp: {
     capable: true,
