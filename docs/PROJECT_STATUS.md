@@ -16,6 +16,12 @@ The clean-build branch is habitos-2-clean-build. The original main branch is ret
 - Server-side AI Companion endpoint with explicit missing-provider handling.
 - PWA manifest and service-worker shell caching.
 
+## Verification completed
+- ESLint: passed.
+- Next.js production build and TypeScript check: passed.
+- Local HTTP smoke check: home route returned 200; PWA manifest returned valid JSON.
+- AI endpoint correctly returned 503 with a clear configuration message when no server key was present.
+
 ## Not yet connected
 - Authentication and cross-device cloud sync.
 - An AI provider key in deployment environment.
@@ -24,13 +30,11 @@ The clean-build branch is habitos-2-clean-build. The original main branch is ret
 These are intentionally not marked complete without credentials and real-device verification.
 
 ## Next verification sequence
-1. Run npm install, npm run lint, and npm run build.
-2. Fix all type/build/lint issues.
-3. Run the app and verify navigation, forms, timer, backup/restore and responsive layouts.
-4. Verify the service worker and install prompt on Android Chrome.
-5. Configure AI provider secrets only after deployment settings are available.
-6. Select and configure a cloud database/auth provider before advertising sync.
-7. Deploy to the Habit OS 2.0 Vercel project only after the user approves the tested build.
+1. Complete browser-level interaction checks for navigation, forms, timer and backup/restore.
+2. Verify the service worker and install prompt on Android Chrome.
+3. Configure AI provider secrets only after a suitable access/rate-limit strategy is in place.
+4. Select and configure a cloud database/auth provider before advertising sync.
+5. Deploy to the Habit OS 2.0 Vercel project only after the user approves the tested build.
 
 ## Handoff rule
 Update this file after each major implementation/testing milestone. Keep changes on the clean-build branch until the user has reviewed and approved the result.
