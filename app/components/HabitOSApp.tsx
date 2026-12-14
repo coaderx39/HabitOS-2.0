@@ -71,25 +71,25 @@ export default function HabitOSApp() {
   }, []);
 
   useEffect(() => {
-    if (ready) localStorage.setItem(KEY, JSON.stringify({ ...data, dark }));
+    if (!ready) return;
+    try { localStorage.setItem(KEY, JSON.stringify({ ...data, dark })); }
+    catch { /* Keep the active session usable if browser storage is full. */ }
   }, [data, dark, ready]);
 
   useEffect(() => {
     if (!running) return;
-    const handle = window.setInterval(() => {
-      setSeconds(current => {
-        if (current <= 1) {
-          window.clearInterval(handle);
-          setRunning(false);
-          setData(old => ({ ...old, sessions: [{ id: uid(), date: today(), minutes: timerLength }, ...old.sessions] }));
-          setToast("Focus session complete. Take a short reset.");
-          return 0;
-        }
-        return current - 1;
-      });
+    const timeout = window.setTimeout(() => {
+      if (seconds <= 1) {
+        setSeconds(0);
+        setRunning(false);
+        setData(old => ({ ...old, sessions: [{ id: uid(), date: today(), minutes: timerLength }, ...old.sessions] }));
+        setToast("Focus session complete. Take a short reset.");
+      } else {
+        setSeconds(seconds - 1);
+      }
     }, 1000);
-    return () => window.clearInterval(handle);
-  }, [running, timerLength]);
+    return () => window.clearTimeout(timeout);
+  }, [running, seconds, timerLength]);
 
   useEffect(() => { chatEnd.current?.scrollIntoView({ behavior: "smooth" }); }, [chat]);
 
