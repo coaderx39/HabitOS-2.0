@@ -5,33 +5,17 @@ export default function manifest(): MetadataRoute.Manifest {
     id: "/",
     name: "Habit OS 2.0",
     short_name: "Habit OS",
-    description: "A calmer, smarter personal operating system for students.",
+    description: "Apex-inspired personal operating system for habits, study, focus and progress.",
     start_url: "/",
     scope: "/",
     display: "standalone",
     orientation: "any",
-    background_color: "#10131c",
-    theme_color: "#10131c",
+    background_color: "#090b11",
+    theme_color: "#090b11",
     categories: ["education", "productivity"],
     icons: [
-      {
-        src: "/icons/habit-os-192.png",
-        sizes: "192x192",
-        type: "image/png",
-        purpose: "any"
-      },
-      {
-        src: "/icons/habit-os-512.png",
-        sizes: "512x512",
-        type: "image/png",
-        purpose: "any"
-      },
-      {
-        src: "/icons/habit-os-512.png",
-        sizes: "512x512",
-        type: "image/png",
-        purpose: "maskable"
-      }
+      { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any maskable" }
     ]
   };
 }
