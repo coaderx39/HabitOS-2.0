@@ -41,3 +41,25 @@ Updated: 2026-12-14
 
 ## Important limitation
 GitHub source files have been written, but the repository has not yet been built or executed in a local runtime. Do not describe the current state as a complete or production-ready app.
+
+
+## Beta-reference rebuild — 14 December 2026
+
+The user rejected the initial minimal student dashboard and requested a full rebuild using the existing beta app as the primary reference. The beta repository `coaderx39/the-test-subject` was inspected read-only; it has not been modified.
+
+Reference findings:
+- Beta is a multi-workspace application: Habit OS, Second Brain, and My Krishna.
+- Habit OS uses a dedicated Hub, Habit Tracker, Progress Calendar, Focus Chamber, Analytics, My Schedule and Settings destinations.
+- Second Brain has a distinct workspace with dashboard, Study Queue, Study History, Wisdom and Knowledge Vault areas.
+- The beta has a strong dark visual identity, a custom Apex mascot, theme engine, responsive bottom navigation, and nested back-navigation logic that closes overlays/routes before returning to the root.
+- The beta's `src/App.tsx` is a very large monolith (~523 KB); its business logic and Firebase state should not be blindly copied into the new app. This rebuild is a clean, modular implementation inspired by its UX, while retaining the student-first product boundary and data-safety requirements.
+- The original beta mascot and app icon assets have been copied into this new repository for visual continuity.
+
+New rebuild implementation:
+- Replaced the generic first-pass UI with a beta-inspired workspace shell and dark visual system.
+- Added Habit OS and Second Brain workspace switching, dedicated route navigation, desktop sidebar, mobile bottom navigation, a visible back button on nested screens, and browser history handling for Android back navigation.
+- Rebuilt the Hub dashboard with progress cards, habit actions, upcoming tasks, study queue and Focus Chamber entry.
+- Added interactive Habit Tracker, Progress Calendar, My Schedule, Focus Chamber, Analytics, Second Brain dashboard, Study Queue, Study History, Wisdom, Knowledge Vault and Settings screens.
+- Added local browser persistence for the current demo data and a user-triggered JSON export.
+- Important: this is a new UI/interaction baseline. It is not yet a full migration of beta's Firebase/cloud sync, AI Coach, reward logic, themes, or every legacy feature. Do not claim those are implemented.
+- Build and Android device testing are pending; verify before user testing.
