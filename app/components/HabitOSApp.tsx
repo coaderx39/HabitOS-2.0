@@ -1,320 +1,236 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Activity, ArrowLeft, ArrowRight, BarChart3, Bell, BookOpen, CalendarDays,
-  Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CircleHelp,
-  Clock3, Command, Flame, Focus, GraduationCap, History, Home, Layers3,
-  ListChecks, Menu, MoreHorizontal, NotebookPen, Pause, Play, Plus, Search,
-  Settings, ShieldCheck, Sparkles, Star, Target, Timer, Trash2, TrendingUp,
-  Trophy, X, Zap
+  Activity, ArrowDown, ArrowRight, ArrowUpRight, BookOpen, CalendarDays, Check,
+  CheckCircle2, ChevronRight, Circle, Clock3, Compass, Download, Flame, Focus,
+  Home, Lightbulb, ListTodo, Menu, MessageCircle, Moon, MoreHorizontal, NotebookPen,
+  Pause, Play, Plus, Search, Settings, Sparkles, Sun, Target, Timer, Trash2,
+  TrendingUp, Upload, X, Zap
 } from "lucide-react";
 
-type Workspace = "habit" | "brain";
-type Screen = "home" | "tracker" | "calendar" | "focus" | "progress" | "schedule" | "brain-home" | "queue" | "history" | "wisdom" | "vault" | "settings";
-type Habit = { id: string; name: string; detail: string; color: string; days: number[]; logs: string[] };
-type Task = { id: string; title: string; date: string; priority: "High" | "Medium" | "Low"; done: boolean; category: string };
-type Topic = { id: string; subject: string; chapter: string; due: string; status: "Due" | "Learning" | "Done"; confidence: number };
+type Page = "home" | "plan" | "focus" | "knowledge" | "insights" | "companion" | "settings";
+type Task = { id: string; title: string; date: string; priority: "High" | "Medium" | "Low"; done: boolean };
+type Habit = { id: string; name: string; note: string; logs: string[] };
 type Note = { id: string; title: string; body: string; tag: string; updated: string };
-type Session = { id: string; date: string; minutes: number; label: string };
-type Store = { habits: Habit[]; tasks: Task[]; topics: Topic[]; notes: Note[]; sessions: Session[] };
+type Session = { id: string; date: string; minutes: number };
+type Data = { tasks: Task[]; habits: Habit[]; notes: Note[]; sessions: Session[] };
+type Message = { role: "user" | "assistant"; content: string };
 
-const today = () => new Date().toISOString().slice(0, 10);
-const id = () => Math.random().toString(36).slice(2, 10);
-const dateLabel = new Intl.DateTimeFormat("en", { weekday: "long", month: "long", day: "numeric" }).format(new Date());
-const starter: Store = {
-  habits: [
-    { id: "h1", name: "Plan the day", detail: "Take 5 minutes to set priorities", color: "gold", days: [1,2,3,4,5,6,0], logs: [] },
-    { id: "h2", name: "Focused study", detail: "One distraction-free study block", color: "violet", days: [1,2,3,4,5,6], logs: [] },
-    { id: "h3", name: "Move your body", detail: "A little movement counts", color: "mint", days: [1,2,3,4,5,6,0], logs: [] },
-    { id: "h4", name: "Review what you learned", detail: "Recall before you reread", color: "blue", days: [1,2,3,4,5], logs: [] }
-  ],
-  tasks: [
-    { id: "t1", title: "Finish the next study chapter", date: today(), priority: "High", done: false, category: "Study" },
-    { id: "t2", title: "Revise yesterday's notes", date: today(), priority: "Medium", done: false, category: "Revision" },
-    { id: "t3", title: "Prepare for the upcoming class", date: today(), priority: "Low", done: false, category: "Class" }
-  ],
-  topics: [
-    { id: "q1", subject: "Biology", chapter: "Cell structure and function", due: "Today", status: "Due", confidence: 2 },
-    { id: "q2", subject: "Mathematics", chapter: "Limits and continuity", due: "Tomorrow", status: "Learning", confidence: 3 },
-    { id: "q3", subject: "Physics", chapter: "Motion in a straight line", due: "Friday", status: "Learning", confidence: 2 }
-  ],
-  notes: [
-    { id: "n1", title: "Active recall", body: "Close the book and explain the idea in your own words. Then check what you missed.", tag: "Study method", updated: "Today" },
-    { id: "n2", title: "A useful reminder", body: "A realistic plan that gets done is better than a perfect plan that stays on paper.", tag: "Reflection", updated: "Yesterday" }
-  ],
-  sessions: []
-};
-
-const habitNav = [
-  { id: "home" as Screen, label: "Hub", short: "HOME", icon: Home },
-  { id: "tracker" as Screen, label: "Habit Tracker", short: "TRACK", icon: CheckCircle2 },
-  { id: "calendar" as Screen, label: "Progress Calendar", short: "CALENDAR", icon: CalendarDays },
-  { id: "focus" as Screen, label: "Focus Chamber", short: "FOCUS", icon: Focus },
-  { id: "progress" as Screen, label: "Analytics", short: "STATS", icon: BarChart3 }
+const KEY = "habitos-2-workspace-v1";
+const today = () => { const d = new Date(); return [d.getFullYear(), String(d.getMonth()+1).padStart(2,"0"), String(d.getDate()).padStart(2,"0")].join("-"); };
+const uid = () => Math.random().toString(36).slice(2, 10);
+const emptyData: Data = { tasks: [], habits: [], notes: [], sessions: [] };
+const dateText = new Intl.DateTimeFormat("en", { weekday: "long", month: "long", day: "numeric" }).format(new Date());
+const nav: { id: Page; label: string; icon: typeof Home }[] = [
+  { id: "home", label: "Overview", icon: Home },
+  { id: "plan", label: "Plan", icon: ListTodo },
+  { id: "focus", label: "Focus", icon: Focus },
+  { id: "knowledge", label: "Knowledge", icon: BookOpen },
+  { id: "insights", label: "Insights", icon: TrendingUp },
+  { id: "companion", label: "AI Companion", icon: Sparkles }
 ];
-const brainNav = [
-  { id: "brain-home" as Screen, label: "Second Brain", short: "HOME", icon: Layers3 },
-  { id: "queue" as Screen, label: "Study Queue", short: "QUEUE", icon: ListChecks },
-  { id: "history" as Screen, label: "Study History", short: "HISTORY", icon: History },
-  { id: "wisdom" as Screen, label: "Wisdom", short: "WISDOM", icon: Sparkles },
-  { id: "vault" as Screen, label: "Knowledge Vault", short: "VAULT", icon: BookOpen }
-];
-
-function readStore(): Store {
-  try {
-    const raw = localStorage.getItem("habit-os-2-store-v2");
-    if (!raw) return starter;
-    const parsed = JSON.parse(raw) as Partial<Store>;
-    return { ...starter, ...parsed };
-  } catch { return starter; }
-}
-function dayName() { return new Intl.DateTimeFormat("en", { weekday: "short" }).format(new Date()); }
-function formatTime(seconds: number) { return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`; }
+const fmt = (n: number) => String(n).padStart(2, "0");
+const clock = (n: number) => fmt(Math.floor(n / 60)) + ":" + fmt(n % 60);
 
 export default function HabitOSApp() {
-  const [workspace, setWorkspace] = useState<Workspace>("habit");
-  const [screen, setScreen] = useState<Screen>("home");
-  const [store, setStore] = useState<Store>(starter);
-  const [hydrated, setHydrated] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [search, setSearch] = useState("");
-  const [draft, setDraft] = useState("");
-  const [draftSubject, setDraftSubject] = useState("Personal");
-  const [timerSeconds, setTimerSeconds] = useState(25 * 60);
-  const [timerRunning, setTimerRunning] = useState(false);
-  const [timerMinutes, setTimerMinutes] = useState(25);
+  const [page, setPage] = useState<Page>("home");
+  const [data, setData] = useState<Data>(emptyData);
+  const [ready, setReady] = useState(false);
+  const [dark, setDark] = useState(true);
+  const [taskTitle, setTaskTitle] = useState("");
+  const [taskDate, setTaskDate] = useState(today());
+  const [priority, setPriority] = useState<Task["priority"]>("Medium");
+  const [habitTitle, setHabitTitle] = useState("");
+  const [noteTitle, setNoteTitle] = useState("");
+  const [noteBody, setNoteBody] = useState("");
+  const [noteSearch, setNoteSearch] = useState("");
+  const [timerLength, setTimerLength] = useState(25);
+  const [seconds, setSeconds] = useState(1500);
+  const [running, setRunning] = useState(false);
   const [toast, setToast] = useState("");
-  const [selectedDate, setSelectedDate] = useState(today());
+  const [chat, setChat] = useState<Message[]>([{ role: "assistant", content: "Hi! I can help you plan a realistic day, break a task into steps, or reflect on your progress. What would you like to work through?" }]);
+  const [chatInput, setChatInput] = useState("");
+  const [chatBusy, setChatBusy] = useState(false);
+  const [mobileMenu, setMobileMenu] = useState(false);
+  const chatEnd = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    setStore(readStore());
-    setHydrated(true);
-    const initial = (window.location.hash.replace("#", "") || "home") as Screen;
-    const valid: Screen[] = ["home","tracker","calendar","focus","progress","schedule","brain-home","queue","history","wisdom","vault","settings"];
-    if (valid.includes(initial)) {
-      setScreen(initial);
-      setWorkspace(["brain-home","queue","history","wisdom","vault"].includes(initial) ? "brain" : "habit");
-    }
-    window.history.replaceState({ screen: valid.includes(initial) ? initial : "home" }, "", window.location.pathname + (window.location.search || "") + (window.location.hash || "#home"));
-  }, []);
-  useEffect(() => { if (hydrated) localStorage.setItem("habit-os-2-store-v2", JSON.stringify(store)); }, [store, hydrated]);
-  useEffect(() => {
-    if (!timerRunning) return;
-    const timer = window.setInterval(() => setTimerSeconds(value => Math.max(0, value - 1)), 1000);
-    return () => window.clearInterval(timer);
-  }, [timerRunning]);
-  useEffect(() => {
-    if (timerSeconds === 0 && timerRunning) {
-      setTimerRunning(false);
-      setStore(s => ({ ...s, sessions: [{ id: id(), date: today(), minutes: timerMinutes, label: "Focus session" }, ...s.sessions] }));
-      setToast("Focus session completed. Well done.");
-    }
-  }, [timerSeconds, timerRunning, timerMinutes]);
-
-  useEffect(() => {
-    const onBack = (event: PopStateEvent) => {
-      const next = (event.state?.screen as Screen) || "home";
-      setScreen(next);
-      if (["brain-home","queue","history","wisdom","vault"].includes(next)) setWorkspace("brain");
-      else setWorkspace("habit");
-      if (next === "home" && workspace === "habit") {
-        window.history.pushState({ screen: "home" }, "", "#home");
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<Data> & { dark?: boolean };
+        setData({ ...emptyData, ...parsed });
+        if (typeof parsed.dark === "boolean") setDark(parsed.dark);
       }
-      setMenuOpen(false);
-    };
-    window.addEventListener("popstate", onBack);
-    return () => window.removeEventListener("popstate", onBack);
-  }, [workspace]);
-
-  const navigate = useCallback((next: Screen) => {
-    setScreen(next);
-    setWorkspace(["brain-home","queue","history","wisdom","vault"].includes(next) ? "brain" : "habit");
-    window.history.pushState({ screen: next }, "", "#" + next);
-    setMenuOpen(false);
-    setDraft("");
+    } catch { /* A damaged local cache should never prevent the app opening. */ }
+    setReady(true);
+    const hash = window.location.hash.replace("#", "") as Page;
+    if (nav.some(x => x.id === hash) || hash === "settings") setPage(hash);
   }, []);
-  const goBack = () => {
-    if (screen !== "home" && screen !== "brain-home") window.history.back();
-    else if (screen === "brain-home") navigate("home");
-    else setToast("You're at the main screen.");
-  };
-  const notify = (message: string) => { setToast(message); window.setTimeout(() => setToast(""), 2600); };
-  const completedHabits = store.habits.filter(h => h.logs.includes(today())).length;
-  const todayTasks = store.tasks.filter(t => t.date === today());
-  const openTasks = todayTasks.filter(t => !t.done);
-  const dueTopics = store.topics.filter(t => t.status !== "Done").length;
-  const progress = store.habits.length ? Math.round(completedHabits / store.habits.length * 100) : 0;
-  const recentNotes = useMemo(() => store.notes.filter(n => (n.title + n.body + n.tag).toLowerCase().includes(search.toLowerCase())), [store.notes, search]);
 
-  const toggleHabit = (habitId: string) => setStore(s => ({ ...s, habits: s.habits.map(h => h.id === habitId ? { ...h, logs: h.logs.includes(today()) ? h.logs.filter(d => d !== today()) : [...h.logs, today()] } : h) }));
-  const toggleTask = (taskId: string) => setStore(s => ({ ...s, tasks: s.tasks.map(t => t.id === taskId ? { ...t, done: !t.done } : t) }));
-  const addHabit = () => {
-    if (!draft.trim()) return;
-    setStore(s => ({ ...s, habits: [...s.habits, { id: id(), name: draft.trim(), detail: "A routine you want to build", color: "violet", days: [0,1,2,3,4,5,6], logs: [] }] }));
-    setDraft(""); notify("Habit added.");
-  };
+  useEffect(() => {
+    if (ready) localStorage.setItem(KEY, JSON.stringify({ ...data, dark }));
+  }, [data, dark, ready]);
+
+  useEffect(() => {
+    if (!running) return;
+    const handle = window.setInterval(() => {
+      setSeconds(current => {
+        if (current <= 1) {
+          window.clearInterval(handle);
+          setRunning(false);
+          setData(old => ({ ...old, sessions: [{ id: uid(), date: today(), minutes: timerLength }, ...old.sessions] }));
+          setToast("Focus session complete. Take a short reset.");
+          return 0;
+        }
+        return current - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(handle);
+  }, [running, timerLength]);
+
+  useEffect(() => { chatEnd.current?.scrollIntoView({ behavior: "smooth" }); }, [chat]);
+
+  const go = useCallback((next: Page) => {
+    setPage(next);
+    window.history.pushState({ page: next }, "", "#" + next);
+    setMobileMenu(false);
+  }, []);
+
+  useEffect(() => {
+    const back = (event: PopStateEvent) => {
+      const next = (event.state?.page as Page) || "home";
+      setPage(next);
+      setMobileMenu(false);
+    };
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = window.setTimeout(() => setToast(""), 2600);
+    return () => window.clearTimeout(t);
+  }, [toast]);
+
+  const todaysTasks = useMemo(() => data.tasks.filter(t => t.date === today()), [data.tasks]);
+  const doneTasks = todaysTasks.filter(t => t.done).length;
+  const completedHabits = data.habits.filter(h => h.logs.includes(today())).length;
+  const dailyPercent = todaysTasks.length + data.habits.length === 0 ? 0 : Math.round((doneTasks + completedHabits) / (todaysTasks.length + data.habits.length) * 100);
+  const filteredNotes = data.notes.filter(n => (n.title + " " + n.body + " " + n.tag).toLowerCase().includes(noteSearch.toLowerCase()));
+  const weekSessions = data.sessions.filter(s => Date.now() - new Date(s.date + "T00:00:00").getTime() < 7 * 86400000);
+  const weekMinutes = weekSessions.reduce((sum, s) => sum + s.minutes, 0);
+
   const addTask = () => {
-    if (!draft.trim()) return;
-    setStore(s => ({ ...s, tasks: [...s.tasks, { id: id(), title: draft.trim(), date: selectedDate, priority: "Medium", done: false, category: "Personal" }] }));
-    setDraft(""); notify("Added to your schedule.");
+    if (!taskTitle.trim()) return;
+    setData(d => ({ ...d, tasks: [{ id: uid(), title: taskTitle.trim(), date: taskDate, priority, done: false }, ...d.tasks] }));
+    setTaskTitle("");
+    setToast("Task added to your plan.");
   };
-  const addTopic = () => {
-    if (!draft.trim()) return;
-    setStore(s => ({ ...s, topics: [...s.topics, { id: id(), subject: draftSubject, chapter: draft.trim(), due: "Today", status: "Due", confidence: 1 }] }));
-    setDraft(""); notify("Added to your study queue.");
+  const addHabit = () => {
+    if (!habitTitle.trim()) return;
+    setData(d => ({ ...d, habits: [...d.habits, { id: uid(), name: habitTitle.trim(), note: "A small action, repeated consistently", logs: [] }] }));
+    setHabitTitle("");
+    setToast("Habit added.");
   };
   const addNote = () => {
-    if (!draft.trim()) return;
-    setStore(s => ({ ...s, notes: [{ id: id(), title: draft.trim(), body: "", tag: draftSubject, updated: "Just now" }, ...s.notes] }));
-    setDraft(""); notify("Saved to your vault.");
+    if (!noteTitle.trim()) return;
+    setData(d => ({ ...d, notes: [{ id: uid(), title: noteTitle.trim(), body: noteBody.trim(), tag: "Personal", updated: today() }, ...d.notes] }));
+    setNoteTitle("");
+    setNoteBody("");
+    setToast("Note saved on this device.");
   };
-  const completeTopic = (topicId: string) => setStore(s => ({ ...s, topics: s.topics.map(t => t.id === topicId ? { ...t, status: "Done" } : t) }));
+  const toggleTask = (id: string) => setData(d => ({ ...d, tasks: d.tasks.map(t => t.id === id ? { ...t, done: !t.done } : t) }));
+  const toggleHabit = (id: string) => setData(d => ({ ...d, habits: d.habits.map(h => h.id === id ? { ...h, logs: h.logs.includes(today()) ? h.logs.filter(x => x !== today()) : [...h.logs, today()] } : h) }));
+  const resetTimer = (minutes: number) => { setTimerLength(minutes); setSeconds(minutes * 60); setRunning(false); };
+  const sendChat = async () => {
+    const text = chatInput.trim();
+    if (!text || chatBusy) return;
+    const next = [...chat, { role: "user" as const, content: text }];
+    setChat(next);
+    setChatInput("");
+    setChatBusy(true);
+    try {
+      const response = await fetch("/api/companion", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: next.slice(-12), context: { tasks: todaysTasks, habits: data.habits, completedHabits, focusMinutesThisWeek: weekMinutes } })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "AI connection is not configured yet.");
+      setChat(old => [...old, { role: "assistant", content: result.reply }]);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "The assistant is unavailable right now.";
+      setChat(old => [...old, { role: "assistant", content: message + " Your workspace still works offline. Connect an AI provider on the server to enable live AI replies." }]);
+    } finally { setChatBusy(false); }
+  };
 
-  const activeNav = workspace === "habit" ? habitNav : brainNav;
-  const pageTitle: Record<Screen,string> = {
-    home: "Habit OS", tracker: "Habit Tracker", calendar: "Progress Calendar", focus: "Focus Chamber",
-    progress: "Analytics", schedule: "My Schedule", "brain-home": "Second Brain", queue: "Study Queue",
-    history: "Study History", wisdom: "Wisdom", vault: "Knowledge Vault", settings: "Settings"
+  const exportData = () => {
+    const blob = new Blob([JSON.stringify({ version: 1, data, dark }, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a"); a.href = url; a.download = "habit-os-2-backup.json"; a.click();
+    URL.revokeObjectURL(url);
   };
-  const isRoot = screen === "home" || screen === "brain-home";
-  const currentNav = activeNav.find(item => item.id === screen);
+  const importData = async (file?: File) => {
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      const incoming = parsed.data || parsed;
+      if (!Array.isArray(incoming.tasks) || !Array.isArray(incoming.habits) || !Array.isArray(incoming.notes) || !Array.isArray(incoming.sessions)) throw new Error("Invalid backup");
+      setData(incoming); setToast("Backup restored successfully.");
+    } catch { setToast("That backup file could not be read."); }
+  };
 
-  const NavButton = ({ item, mobile = false }: { item: typeof habitNav[number] | typeof brainNav[number]; mobile?: boolean }) => {
-    const Icon = item.icon;
-    return <button key={item.id} className={`nav-link ${screen === item.id ? "active" : ""} ${mobile ? "mobile-nav-link" : ""}`} onClick={() => navigate(item.id)} aria-current={screen === item.id ? "page" : undefined}>
-      <Icon size={mobile ? 19 : 18}/><span>{mobile ? item.short : item.label}</span>
-      {!mobile && item.id === "queue" && dueTopics > 0 && <i>{dueTopics}</i>}
-      {!mobile && item.id === "schedule" && openTasks.length > 0 && <i>{openTasks.length}</i>}
-    </button>;
-  };
+  if (!ready) return <main className="boot-screen"><div className="brand-mark">H</div><span>Preparing your workspace</span></main>;
 
   return (
-    <main className="hos-app">
-      <aside className={`hos-sidebar ${menuOpen ? "sidebar-visible" : ""}`}>
-        <div className="hos-brand">
-          <div className="brand-emblem"><img src="/apex-mascot.webp" alt="" /></div>
-          <div><strong>HABIT <span>OS</span></strong><small>PERSONAL OPERATING SYSTEM</small></div>
-        </div>
-        <div className="workspace-switch">
-          <span className="overline">YOUR WORKSPACE</span>
-          <button onClick={() => { const next = workspace === "habit" ? "brain" : "habit"; setWorkspace(next); navigate(next === "habit" ? "home" : "brain-home"); }}>
-            <span className="workspace-icon">{workspace === "habit" ? <Zap size={16}/> : <Layers3 size={16}/>}</span>
-            <span><b>{workspace === "habit" ? "Habit OS" : "Second Brain"}</b><small>{workspace === "habit" ? "Daily discipline" : "Learning space"}</small></span><ChevronDown size={15}/>
-          </button>
-          <div className="workspace-options">
-            <button className={workspace === "habit" ? "selected" : ""} onClick={() => navigate("home")}><Zap size={15}/> Habit OS</button>
-            <button className={workspace === "brain" ? "selected" : ""} onClick={() => navigate("brain-home")}><Layers3 size={15}/> Second Brain</button>
-          </div>
-        </div>
-        <div className="sidebar-section-label">{workspace === "habit" ? "DISCIPLINE" : "KNOWLEDGE"}</div>
-        <nav className="sidebar-nav">{activeNav.map(item => <NavButton item={item} key={item.id}/>)}</nav>
-        {workspace === "habit" && <div className="sidebar-extra">
-          <button className="nav-link" onClick={() => navigate("schedule")}><CalendarDays size={18}/><span>My Schedule</span>{openTasks.length > 0 && <i>{openTasks.length}</i>}</button>
-          <button className="nav-link" onClick={() => navigate("brain-home")}><BookOpen size={18}/><span>Second Brain</span></button>
-        </div>}
-        <div className="sidebar-bottom">
-          <div className="sidebar-quote"><Sparkles size={16}/><b>Consistency over intensity.</b><p>Build a system that supports you on ordinary days.</p></div>
-          <button className="nav-link" onClick={() => navigate("settings")}><Settings size={18}/><span>Settings</span></button>
-          <div className="sidebar-profile"><div className="profile-avatar">S</div><div><b>Student workspace</b><small>Personal space</small></div><MoreHorizontal size={18}/></div>
-        </div>
+    <main className={dark ? "app-shell dark" : "app-shell light"}>
+      <aside className={"sidebar" + (mobileMenu ? " open" : "")}>
+        <div className="brand"><div className="brand-mark">H</div><div><b>habit os</b><small>PERSONAL WORKSPACE</small></div><button className="mobile-close" onClick={() => setMobileMenu(false)} aria-label="Close menu"><X size={18}/></button></div>
+        <div className="side-label">WORKSPACE</div>
+        <nav className="side-nav">{nav.map(item => { const Icon = item.icon; return <button key={item.id} className={page === item.id ? "nav-item active" : "nav-item"} onClick={() => go(item.id)}><Icon size={18}/><span>{item.label}</span>{page === item.id && <span className="nav-indicator"/>}</button>; })}</nav>
+        <div className="sidebar-bottom"><div className="offline-pill"><span/> Offline-ready workspace</div><button className={page === "settings" ? "nav-item active" : "nav-item"} onClick={() => go("settings")}><Settings size={18}/><span>Settings</span></button><div className="profile-mini"><div className="avatar">Y</div><div><b>Your workspace</b><small>Personal edition</small></div><MoreHorizontal size={17}/></div></div>
       </aside>
-      {menuOpen && <button className="sidebar-scrim" onClick={() => setMenuOpen(false)} aria-label="Close menu"/>}
-      <section className="hos-main">
-        <header className="hos-topbar">
-          <div className="topbar-left">
-            <button className="top-icon mobile-menu" onClick={() => setMenuOpen(true)} aria-label="Open menu"><Menu size={20}/></button>
-            {!isRoot && <button className="top-icon back-button" onClick={goBack} aria-label="Go back"><ArrowLeft size={19}/></button>}
-            <div className="breadcrumb"><span>Workspace</span><ChevronRight size={14}/><b>{pageTitle[screen]}</b></div>
-          </div>
-          <div className="topbar-right"><div className="date-indicator"><CalendarDays size={15}/>{dateLabel}</div><button className="top-icon" onClick={() => notify("Your workspace is ready.")} aria-label="Help"><CircleHelp size={18}/></button><button className="top-avatar" onClick={() => navigate("settings")}>S</button></div>
-        </header>
+      {mobileMenu && <button className="mobile-scrim" onClick={() => setMobileMenu(false)} aria-label="Close navigation"/>}
+      <section className="main-column">
+        <header className="topbar"><button className="mobile-menu-button" onClick={() => setMobileMenu(true)} aria-label="Open navigation"><Menu size={20}/></button><div className="breadcrumb">WORKSPACE <ChevronRight size={13}/> <b>{nav.find(x => x.id === page)?.label || "Settings"}</b></div><div className="top-actions"><span className="today-label"><CalendarDays size={15}/>{dateText}</span><button className="theme-button" onClick={() => setDark(v => !v)} aria-label="Toggle theme">{dark ? <Sun size={17}/> : <Moon size={17}/>}</button><div className="avatar top-avatar">Y</div></div></header>
+        <div className="content">
+          {page === "home" && <div className="page-enter">
+            <div className="welcome-row"><div><div className="eyebrow">YOUR DAY, WITH INTENTION</div><h1>Make today <em>count.</em></h1><p>{dateText}. A clear next step is better than a perfect plan.</p></div><div className="date-stamp"><span>{fmt(new Date().getDate())}</span><small>{new Intl.DateTimeFormat("en",{month:"short"}).format(new Date()).toUpperCase()}</small></div></div>
+            <section className="hero-card"><div className="hero-orb orb-one"/><div className="hero-orb orb-two"/><div className="hero-content"><span className="hero-kicker"><Sparkles size={14}/> YOUR DAILY RESET</span><h2>Progress starts with<br/>one thoughtful action.</h2><p>Choose what matters today. Leave room for life to happen.</p><button className="hero-button" onClick={() => go("plan")}>Shape your day <ArrowRight size={16}/></button></div><div className="hero-progress"><div className="progress-ring" style={{ "--progress": dailyPercent + "%" } as React.CSSProperties}><div><strong>{dailyPercent}%</strong><small>COMPLETED</small></div></div><span>Today's progress</span></div></section>
+            <div className="stat-grid"><Stat icon={<CheckCircle2/>} label="Tasks completed" value={doneTasks + "/" + todaysTasks.length} hint="For today"/><Stat icon={<Target/>} label="Habits completed" value={completedHabits + "/" + data.habits.length} hint="Today's check-ins"/><Stat icon={<Clock3/>} label="Focus this week" value={weekMinutes + " min"} hint="Recorded sessions"/><Stat icon={<Flame/>} label="Notes captured" value={String(data.notes.length)} hint="In your knowledge space"/></div>
+            <div className="home-grid"><section className="panel"><PanelHead title="Today's plan" subtitle="A short list you can actually finish" action="Open plan" onAction={() => go("plan")}/>{todaysTasks.length ? <div className="task-list">{todaysTasks.slice(0,5).map(t => <TaskRow key={t.id} task={t} onToggle={() => toggleTask(t.id)}/>)}</div> : <Empty icon={<ListTodo/>} title="Your day is open" text="Add one meaningful task to get started." action="Create a plan" onAction={() => go("plan")}/>}</section>
+              <section className="panel"><PanelHead title="Daily habits" subtitle="Small actions, repeated often" action="Manage" onAction={() => go("plan")}/>{data.habits.length ? <div className="habit-list">{data.habits.slice(0,5).map(h => <HabitRow key={h.id} habit={h} done={h.logs.includes(today())} onToggle={() => toggleHabit(h.id)}/>)}</div> : <Empty icon={<Activity/>} title="Start with one habit" text="Choose something small enough to repeat." action="Add a habit" onAction={() => go("plan")}/>}</section></div>
+            <section className="quote-strip"><div className="quote-icon"><Lightbulb size={18}/></div><div><b>A useful reminder</b><p>You don't need to fix everything today. Just make the next useful choice.</p></div><span>01 / 01</span></section>
+          </div>}
 
-        <div className="hos-content">
-          {screen === "home" && <>
-            <div className="page-intro"><div><div className="eyebrow"><span className="eyebrow-dot"/> YOUR DAILY OVERVIEW</div><h1>Make today <em>count.</em></h1><p>A clear plan beats a perfect plan. Let's make this day meaningful.</p></div><div className="date-tile"><small>{new Date().toLocaleDateString("en",{month:"short"}).toUpperCase()}</small><b>{new Date().getDate()}</b><span>{dayName()}</span></div></div>
-            <section className="apex-hero">
-              <div className="hero-orbit orbit-a"/><div className="hero-orbit orbit-b"/><div className="hero-copy">
-                <div className="hero-kicker"><Sparkles size={14}/> A LITTLE MOMENTUM</div><h2>Progress, not pressure.</h2><p>You don't need to do everything today. Start with what matters most.</p>
-                <button className="btn-primary" onClick={() => navigate("schedule")}>Review my plan <ArrowRight size={16}/></button>
-              </div><div className="hero-mascot"><img src="/apex-mascot.webp" alt="Apex mascot"/></div>
-            </section>
-            <div className="metric-grid">
-              <Metric icon={<CheckCircle2/>} tone="gold" label="Habits completed" value={`${completedHabits}/${store.habits.length}`} foot="Today's consistency"/>
-              <Metric icon={<ListChecks/>} tone="blue" label="Tasks remaining" value={String(openTasks.length)} foot="Keep it manageable"/>
-              <Metric icon={<Clock3/>} tone="mint" label="Focus sessions" value={String(store.sessions.filter(s => s.date === today()).length)} foot="Today's sessions"/>
-              <Metric icon={<Target/>} tone="violet" label="Daily progress" value={`${progress}%`} foot="Based on habits"/>
-            </div>
-            <div className="home-columns">
-              <Panel title="Today's habits" subtitle="Small actions, repeated with intention." action="View tracker" onAction={() => navigate("tracker")}>
-                <div className="habit-rows">{store.habits.slice(0,5).map(h => <button className="habit-row" key={h.id} onClick={() => toggleHabit(h.id)}><span className={`habit-tick ${h.logs.includes(today()) ? "checked" : ""}`}>{h.logs.includes(today()) && <Check size={13}/>}</span><span className="habit-row-copy"><b>{h.name}</b><small>{h.detail}</small></span><span className={`habit-color ${h.color}`}/></button>)}</div>
-              </Panel>
-              <Panel title="Next up" subtitle="Your most important open tasks." action="Open schedule" onAction={() => navigate("schedule")}>
-                <div className="task-rows">{openTasks.slice(0,4).map(t => <div className="task-row" key={t.id}><button className="task-check" onClick={() => toggleTask(t.id)} aria-label={`Complete ${t.title}`}/><span><b>{t.title}</b><small>{t.category} · {t.date === today() ? "Today" : t.date}</small></span><em className={`priority ${t.priority.toLowerCase()}`}>{t.priority}</em></div>)}{openTasks.length === 0 && <Empty icon={<CheckCircle2/>} text="Your schedule is clear. Add a task when something comes up."/>}</div>
-              </Panel>
-              <Panel title="Study queue" subtitle="Keep learning moving forward." action="Open Second Brain" onAction={() => navigate("queue")}>
-                {store.topics.filter(t => t.status !== "Done").slice(0,3).map(t => <div className="queue-row" key={t.id}><div className="queue-icon"><BookOpen size={16}/></div><span><b>{t.chapter}</b><small>{t.subject} · {t.due}</small></span><ChevronRight size={16}/></div>)}
-                {dueTopics === 0 && <Empty icon={<GraduationCap/>} text="Your study queue is clear."/>}
-              </Panel>
-              <Panel title="Focus Chamber" subtitle="Make room for uninterrupted work." action="Open focus" onAction={() => navigate("focus")}>
-                <div className="focus-teaser"><div className="focus-teaser-icon"><Timer size={23}/></div><div><b>One session at a time.</b><small>Start with 25 minutes and build from there.</small></div><button className="round-play" onClick={() => navigate("focus")} aria-label="Start focus"><Play size={15} fill="currentColor"/></button></div>
-              </Panel>
-            </div>
-          </>}
+          {page === "plan" && <div className="page-enter"><PageTitle eyebrow="INTENTION INTO ACTION" title="Your plan" subtitle="Make space for the important things. Keep the list realistic."/><div className="plan-layout"><section className="panel"><PanelHead title="Add a task" subtitle="Give your next action a clear shape."/><div className="form-stack"><label>Task name<input value={taskTitle} onChange={e => setTaskTitle(e.target.value)} onKeyDown={e => e.key === "Enter" && addTask()} placeholder="e.g. Review algebra notes"/></label><div className="form-row"><label>Due date<input type="date" value={taskDate} onChange={e => setTaskDate(e.target.value)}/></label><label>Priority<select value={priority} onChange={e => setPriority(e.target.value as Task["priority"])}><option>Low</option><option>Medium</option><option>High</option></select></label></div><button className="primary-button" onClick={addTask}><Plus size={16}/> Add to plan</button></div></section><section className="panel"><PanelHead title="Build a habit" subtitle="Start small. Make it repeatable."/><div className="form-stack"><label>Habit name<input value={habitTitle} onChange={e => setHabitTitle(e.target.value)} onKeyDown={e => e.key === "Enter" && addHabit()} placeholder="e.g. Read for ten minutes"/></label><button className="secondary-button" onClick={addHabit}><Plus size={16}/> Add habit</button></div><div className="habit-list plan-habits">{data.habits.map(h => <HabitRow key={h.id} habit={h} done={h.logs.includes(today())} onToggle={() => toggleHabit(h.id)} onDelete={() => setData(d => ({ ...d, habits: d.habits.filter(x => x.id !== h.id) }))}/>)}</div></section></div>
+            <section className="panel"><PanelHead title="Your tasks" subtitle={data.tasks.length + " tasks across your schedule"}/>{data.tasks.length ? <div className="task-list">{[...data.tasks].sort((a,b) => a.date.localeCompare(b.date)).map(t => <TaskRow key={t.id} task={t} onToggle={() => toggleTask(t.id)} onDelete={() => setData(d => ({ ...d, tasks: d.tasks.filter(x => x.id !== t.id) }))}/>)}</div> : <Empty icon={<Target/>} title="No tasks yet" text="Your plan will appear here once you add a task."/></>}</section>
+          </div>}
 
-          {screen === "tracker" && <Page title="Habit Tracker" eyebrow="YOUR DAILY SYSTEM" subtitle="Track the actions that make your days feel more intentional." right={<span className="progress-pill">{completedHabits} of {store.habits.length} complete</span>}>
-            <div className="tracker-summary"><div><span className="eyebrow">TODAY'S CONSISTENCY</span><strong>{progress}%</strong><small>{completedHabits} habits completed today</small></div><div className="progress-track"><span style={{width: progress + "%"}}/></div></div>
-            <div className="add-inline"><input value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => e.key === "Enter" && addHabit()} placeholder="Add a habit you want to build…"/><button className="btn-primary" onClick={addHabit}><Plus size={16}/> Add habit</button></div>
-            <Panel title="Your habits" subtitle="Tap the circle to mark today's progress.">{store.habits.map(h => <div className="manage-row" key={h.id}><button className={`habit-tick large ${h.logs.includes(today()) ? "checked" : ""}`} onClick={() => toggleHabit(h.id)}>{h.logs.includes(today()) && <Check size={14}/>}</button><div className="manage-copy"><b>{h.name}</b><small>{h.detail}</small></div><span className="streak-label">{h.logs.length} check-ins</span><button className="subtle-icon" onClick={() => setStore(s => ({...s,habits:s.habits.filter(x=>x.id!==h.id)}))} aria-label={`Delete ${h.name}`}><Trash2 size={16}/></button></div>)}</Panel>
-          </Page>}
+          {page === "focus" && <div className="page-enter"><PageTitle eyebrow="PROTECT YOUR ATTENTION" title="Focus space" subtitle="One session. One priority. A little less noise."/><div className="focus-layout"><section className="focus-card"><div className="focus-topline"><span><span className="live-dot"/> FOCUS SESSION</span><span>OFFLINE READY</span></div><div className="timer-wrap"><div className="timer-ring" style={{ "--timer-progress": ((timerLength * 60 - seconds) / (timerLength * 60) * 100) + "%" } as React.CSSProperties}><div><strong>{clock(seconds)}</strong><small>{running ? "STAY WITH IT" : seconds === 0 ? "SESSION DONE" : "READY WHEN YOU ARE"}</small></div></div></div><div className="timer-presets">{[15,25,50].map(m => <button key={m} className={timerLength === m ? "preset active" : "preset"} onClick={() => resetTimer(m)}>{m} min</button>)}</div><div className="timer-actions"><button className="primary-button" onClick={() => { if (seconds === 0) resetTimer(timerLength); setRunning(v => !v); }}>{running ? <><Pause size={17}/> Pause</> : <><Play size={17}/> {seconds === 0 ? "Start again" : "Start focus"}</>}</button><button className="icon-button" onClick={() => resetTimer(timerLength)} aria-label="Reset timer"><X size={18}/></button></div><p className="focus-footnote">You can pause or stop whenever you need to. A completed session is recorded automatically.</p></section><section className="panel focus-side"><PanelHead title="A gentle focus guide" subtitle="Keep the session simple."/><div className="focus-steps"><Step n="01" title="Choose one outcome" text="Decide what finished looks like before you begin."/><Step n="02" title="Make distractions harder" text="Silence non-essential notifications and close extra tabs."/><Step n="03" title="Take a real break" text="When the timer ends, stand up and reset before the next block."/></div><div className="session-summary"><span>THIS WEEK</span><strong>{weekMinutes} <small>minutes</small></strong><p>{weekSessions.length} focus sessions recorded</p></div></section></div></div>}
 
-          {screen === "calendar" && <Page title="Progress Calendar" eyebrow="YOUR CONSISTENCY AT A GLANCE" subtitle="Look back at the effort you've put in. Every check-in counts.">
-            <Panel title="This week" subtitle="Your habit check-ins across the week."><div className="week-grid">{["MON","TUE","WED","THU","FRI","SAT","SUN"].map((d,i)=><div className="week-day" key={d}><small>{d}</small><b>{new Date(Date.now() - ((new Date().getDay()+6-i+7)%7)*86400000).getDate()}</b><span className={i < completedHabits ? "week-dot done" : "week-dot"}/></div>)}</div></Panel>
-            <div className="two-panels"><Panel title="Habit momentum" subtitle="Your current check-ins.">{store.habits.map(h=><div className="momentum-row" key={h.id}><span>{h.name}</span><b>{h.logs.length} days</b></div>)}</Panel><Panel title="A gentle reminder" subtitle="No perfect streak required."><div className="reflection-card"><Sparkles size={22}/><b>Return to the next small step.</b><p>Missing a day doesn't erase the work you've already done. Pick up where you are.</p></div></Panel></div>
-          </Page>}
+          {page === "knowledge" && <div className="page-enter"><PageTitle eyebrow="KEEP WHAT MATTERS" title="Knowledge space" subtitle="Capture useful ideas so you can find and use them later."/><section className="panel note-composer"><PanelHead title="Capture a thought" subtitle="A note can be short. Start with the idea."/><div className="form-stack"><label>Title<input value={noteTitle} onChange={e => setNoteTitle(e.target.value)} placeholder="What do you want to remember?"/></label><label>Note<textarea rows={3} value={noteBody} onChange={e => setNoteBody(e.target.value)} placeholder="Write the idea in your own words..."/></label><div className="composer-actions"><span>Saved on this device</span><button className="primary-button" onClick={addNote}><Plus size={16}/> Save note</button></div></div></section><div className="knowledge-heading"><div><h2>Your notes</h2><p>{data.notes.length} saved ideas</p></div><div className="search-box"><Search size={16}/><input value={noteSearch} onChange={e => setNoteSearch(e.target.value)} placeholder="Search notes"/></div></div><div className="notes-grid">{filteredNotes.map(n => <article className="note-card" key={n.id}><div className="note-card-top"><span>{n.tag}</span><button className="icon-button small" onClick={() => setData(d => ({ ...d, notes: d.notes.filter(x => x.id !== n.id) }))} aria-label="Delete note"><Trash2 size={15}/></button></div><h3>{n.title}</h3><p>{n.body || "A thought worth keeping."}</p><small>{n.updated}</small></article>)}{filteredNotes.length === 0 && <div className="empty-panel"><NotebookPen size={22}/><b>{noteSearch ? "No matching notes" : "Your knowledge space is ready"}</b><p>{noteSearch ? "Try another search term." : "Capture your first useful idea above."}</p></div>}</div></div>}
 
-          {screen === "schedule" && <Page title="My Schedule" eyebrow="PLAN WITH REALITY IN MIND" subtitle="Keep tasks, deadlines and the next useful action in one place." right={<span className="progress-pill">{openTasks.length} remaining</span>}>
-            <div className="date-selector"><button className="subtle-icon" onClick={() => setSelectedDate(new Date(new Date(selectedDate).getTime()-86400000).toISOString().slice(0,10))}><ChevronLeft size={17}/></button><b>{selectedDate === today() ? "Today" : new Date(selectedDate+"T12:00:00").toLocaleDateString("en",{weekday:"long",month:"short",day:"numeric"})}</b><button className="subtle-icon" onClick={() => setSelectedDate(new Date(new Date(selectedDate).getTime()+86400000).toISOString().slice(0,10))}><ChevronRight size={17}/></button><button className="text-link" onClick={() => setSelectedDate(today())}>Go to today</button></div>
-            <div className="add-inline"><input value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>e.key==="Enter"&&addTask()} placeholder="What do you need to do?"/><button className="btn-primary" onClick={addTask}><Plus size={16}/> Add task</button></div>
-            <Panel title="Tasks" subtitle="Check things off as you go.">{store.tasks.filter(t=>t.date===selectedDate).map(t=><div className="manage-row" key={t.id}><button className={`habit-tick large ${t.done?"checked":""}`} onClick={()=>toggleTask(t.id)}>{t.done&&<Check size={14}/>}</button><div className="manage-copy"><b className={t.done?"muted-done":""}>{t.title}</b><small>{t.category} · {t.priority} priority</small></div><button className="subtle-icon" onClick={()=>setStore(s=>({...s,tasks:s.tasks.filter(x=>x.id!==t.id)}))} aria-label="Delete task"><Trash2 size={16}/></button></div>)}{store.tasks.filter(t=>t.date===selectedDate).length===0&&<Empty icon={<CalendarDays/>} text="Nothing planned here yet. Add a task when you're ready."/>}</Panel>
-          </Page>}
+          {page === "insights" && <div className="page-enter"><PageTitle eyebrow="NOTICE YOUR PROGRESS" title="Your insights" subtitle="A clear picture of what you've done — without pressure or noisy scores."/><div className="insight-grid"><InsightCard icon={<ListTodo/>} label="Tasks completed today" value={doneTasks + "/" + todaysTasks.length} note="Based on tasks dated today"/><InsightCard icon={<Activity/>} label="Habit check-ins today" value={completedHabits + "/" + data.habits.length} note="Habits marked complete today"/><InsightCard icon={<Timer/>} label="Focus time this week" value={weekMinutes + " min"} note={weekSessions.length + " sessions recorded"}/><InsightCard icon={<BookOpen/>} label="Knowledge captured" value={String(data.notes.length)} note="Notes in your workspace"/></div><section className="panel"><PanelHead title="Last seven days" subtitle="Focus time by day"/><div className="week-chart">{Array.from({length:7},(_,i)=>{const date=new Date();date.setDate(date.getDate()-(6-i));const key=[date.getFullYear(),fmt(date.getMonth()+1),fmt(date.getDate())].join("-");const mins=data.sessions.filter(s=>s.date===key).reduce((sum,s)=>sum+s.minutes,0);const max=Math.max(60,...data.sessions.map(s=>s.minutes));return <div className="chart-day" key={key}><div className="bar-track"><div className="bar-fill" style={{height:Math.max(mins?8:2,mins/max*100)+"%"}}/></div><b>{mins}</b><small>{new Intl.DateTimeFormat("en",{weekday:"short"}).format(date)}</small></div>;})}</div></section><section className="reflection-card"><div className="reflection-icon"><Compass size={20}/></div><div><b>Make your next week easier</b><p>Look at your real schedule before setting new goals. Leave some open space for rest, surprises and unfinished work.</p><button className="text-button" onClick={() => go("companion")}>Reflect with your companion <ArrowRight size={15}/></button></div></section></div>}
 
-          {screen === "focus" && <Page title="Focus Chamber" eyebrow="PROTECT YOUR ATTENTION" subtitle="A quiet space to work on one thing at a time.">
-            <div className="focus-workspace"><div className="focus-topline"><span><span className={timerRunning?"live-indicator":""}/>{timerRunning?"SESSION IN PROGRESS":"READY WHEN YOU ARE"}</span><span>DEEP WORK</span></div><div className="timer-face"><div className="timer-progress"><div><strong>{formatTime(timerSeconds)}</strong><small>{timerRunning?"Stay with this moment":"Your next focused block"}</small></div></div></div><div className="timer-presets">{[15,25,45,60].map(m=><button className={timerMinutes===m?"selected":""} key={m} onClick={()=>{setTimerMinutes(m);setTimerSeconds(m*60);setTimerRunning(false)}}>{m} min</button>)}</div><div className="timer-actions"><button className="btn-primary timer-main" onClick={()=>setTimerRunning(v=>!v)}>{timerRunning?<><Pause size={18}/> Pause session</>:<><Play size={18} fill="currentColor"/> Start focus</>}</button><button className="btn-secondary" onClick={()=>{setTimerRunning(false);setTimerSeconds(timerMinutes*60)}}>Reset</button></div><p className="focus-note">You can pause whenever you need to. Your work matters more than the timer.</p></div>
-            <div className="two-panels"><Panel title="Recent sessions" subtitle="Your completed focus blocks.">{store.sessions.slice(0,5).map(s=><div className="momentum-row" key={s.id}><span>{s.label}<small>{s.date}</small></span><b>{s.minutes} min</b></div>)}{store.sessions.length===0&&<Empty icon={<Clock3/>} text="Your completed sessions will appear here."/>}</Panel><Panel title="A small focus ritual" subtitle="Before you begin."><div className="ritual-list"><p><CheckCircle2 size={16}/> Choose one clear task.</p><p><CheckCircle2 size={16}/> Put distractions out of reach.</p><p><CheckCircle2 size={16}/> Start with the time you have.</p></div></Panel></div>
-          </Page>}
+          {page === "companion" && <div className="page-enter"><PageTitle eyebrow="THINK IT THROUGH" title="AI companion" subtitle="A thoughtful assistant for planning, learning and getting unstuck."/><section className="chat-panel"><div className="chat-header"><div className="companion-avatar"><Sparkles size={19}/></div><div><b>Your companion</b><small><span className="live-dot"/> Ready to help</small></div><span className="chat-context">WORKSPACE CONTEXT ON</span></div><div className="chat-messages">{chat.map((m,i)=><div className={"message-row " + m.role} key={i}><div className="message-avatar">{m.role === "assistant" ? <Sparkles size={15}/> : "Y"}</div><div className="message-bubble">{m.content}</div></div>)}{chatBusy && <div className="typing">Thinking through your question…</div>}<div ref={chatEnd}/></div><form className="chat-form" onSubmit={e => {e.preventDefault();void sendChat();}}><input value={chatInput} onChange={e => setChatInput(e.target.value)} placeholder="Ask for help with your next step..." disabled={chatBusy}/><button className="primary-button" disabled={chatBusy || !chatInput.trim()} aria-label="Send message"><ArrowUpRight size={18}/></button></form><p className="chat-disclaimer">AI replies require a server-side provider connection. Your tasks and notes remain available without it.</p></section><div className="suggestion-row">{["Help me plan a realistic day","Break a big task into steps","Help me reflect on this week"].map(s=><button key={s} onClick={() => setChatInput(s)}>{s}<ArrowUpRight size={13}/></button>)}</div></div>}
 
-          {screen === "progress" && <Page title="Analytics" eyebrow="NOTICE YOUR PROGRESS" subtitle="Use your patterns to learn what helps you show up.">
-            <div className="metric-grid"><Metric icon={<CheckCircle2/>} tone="gold" label="Total habits" value={String(store.habits.length)} foot="Active routines"/><Metric icon={<Flame/>} tone="violet" label="Check-ins" value={String(store.habits.reduce((n,h)=>n+h.logs.length,0))} foot="Across all habits"/><Metric icon={<Clock3/>} tone="mint" label="Focus minutes" value={String(store.sessions.reduce((n,s)=>n+s.minutes,0))} foot="Completed sessions"/><Metric icon={<BookOpen/>} tone="blue" label="Topics completed" value={String(store.topics.filter(t=>t.status==="Done").length)} foot="Learning progress"/></div>
-            <div className="two-panels"><Panel title="Your habit system" subtitle="Today's completion."><div className="big-progress"><strong>{progress}%</strong><div className="progress-track"><span style={{width:progress+"%"}}/></div><small>{completedHabits} out of {store.habits.length} habits completed today</small></div></Panel><Panel title="Weekly reflection" subtitle="A simple question to help you improve."><div className="reflection-card"><Sparkles size={22}/><b>What made it easier to focus this week?</b><textarea placeholder="Write a few thoughts. Your reflection stays on this device." onBlur={e=>localStorage.setItem("hos-weekly-reflection",e.target.value)}/></div></Panel></div>
-          </Page>}
-
-          {screen === "brain-home" && <><div className="page-intro"><div><div className="eyebrow"><span className="eyebrow-dot"/> YOUR LEARNING SPACE</div><h1>Think. Learn. <em>Remember.</em></h1><p>Keep your study material organised and make revision easier to return to.</p></div><div className="date-tile"><small>IN QUEUE</small><b>{dueTopics}</b><span>Topics</span></div></div><div className="brain-hero"><div><span className="hero-kicker"><GraduationCap size={14}/> SECOND BRAIN</span><h2>Your knowledge, in one place.</h2><p>Capture what matters, revisit it, and build understanding over time.</p><button className="btn-primary" onClick={()=>navigate("queue")}>Open study queue <ArrowRight size={16}/></button></div><div className="brain-symbol"><Layers3 size={58}/></div></div><div className="brain-grid"><QuickCard icon={<ListChecks/>} title="Study Queue" value={String(dueTopics)} caption="Topics to revisit" onClick={()=>navigate("queue")}/><QuickCard icon={<History/>} title="Study History" value={String(store.topics.filter(t=>t.status==="Done").length)} caption="Completed topics" onClick={()=>navigate("history")}/><QuickCard icon={<Sparkles/>} title="Wisdom" value={String(store.notes.length)} caption="Saved insights" onClick={()=>navigate("wisdom")}/><QuickCard icon={<BookOpen/>} title="Knowledge Vault" value={String(store.notes.length)} caption="Your saved notes" onClick={()=>navigate("vault")}/></div></>}
-
-          {screen === "queue" && <Page title="Study Queue" eyebrow="KEEP YOUR LEARNING MOVING" subtitle="A clear list of topics to study and revisit." right={<span className="progress-pill">{dueTopics} open topics</span>}>
-            <div className="add-inline"><select value={draftSubject} onChange={e=>setDraftSubject(e.target.value)}><option>Personal</option><option>Mathematics</option><option>Physics</option><option>Chemistry</option><option>Biology</option><option>History</option></select><input value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>e.key==="Enter"&&addTopic()} placeholder="Add a chapter or topic…"/><button className="btn-primary" onClick={addTopic}><Plus size={16}/> Add</button></div>
-            <Panel title="Topics to work on" subtitle="Move a topic to history when you're comfortable with it.">{store.topics.filter(t=>t.status!=="Done").map(t=><div className="manage-row topic-row" key={t.id}><div className="queue-icon"><BookOpen size={17}/></div><div className="manage-copy"><b>{t.chapter}</b><small>{t.subject} · {t.due}</small></div><span className={`topic-status ${t.status.toLowerCase()}`}>{t.status}</span><button className="subtle-icon" onClick={()=>completeTopic(t.id)} aria-label="Mark topic complete"><CheckCircle2 size={17}/></button></div>)}{dueTopics===0&&<Empty icon={<GraduationCap/>} text="Your queue is clear. Add a topic whenever you need to."/>}</Panel>
-          </Page>}
-
-          {screen === "history" && <Page title="Study History" eyebrow="LOOK HOW FAR YOU'VE COME" subtitle="Completed topics stay here so your learning journey remains visible."><Panel title="Completed chapters" subtitle="Topics you've marked as complete.">{store.topics.filter(t=>t.status==="Done").map(t=><div className="manage-row" key={t.id}><span className="history-check"><Check size={14}/></span><div className="manage-copy"><b>{t.chapter}</b><small>{t.subject}</small></div><span className="topic-status done">Completed</span></div>)}{store.topics.every(t=>t.status!=="Done")&&<Empty icon={<History/>} text="No completed chapters yet. When you finish a topic in your Study Queue, it will be saved here."/>}</Panel></Page>}
-
-          {(screen === "wisdom" || screen === "vault") && <Page title={screen==="wisdom"?"Wisdom":"Knowledge Vault"} eyebrow={screen==="wisdom"?"SAVE WHAT YOU LEARN":"YOUR PERSONAL KNOWLEDGE"} subtitle={screen==="wisdom"?"Short insights, reflections and ideas worth returning to.":"Search and revisit the notes you've collected."}>
-            <div className="search-add-row"><div className="search-field"><Search size={17}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search your saved notes…"/></div><div className="add-inline compact"><input value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>e.key==="Enter"&&addNote()} placeholder="New note title…"/><button className="btn-primary" onClick={addNote}><Plus size={16}/></button></div></div>
-            <div className="notes-grid">{recentNotes.map(n=><article className="note-card" key={n.id}><div className="note-top"><span className="note-tag">{n.tag}</span><button className="subtle-icon" onClick={()=>setStore(s=>({...s,notes:s.notes.filter(x=>x.id!==n.id)}))} aria-label="Delete note"><Trash2 size={15}/></button></div><h3>{n.title}</h3><p>{n.body||"Add your thoughts to this note."}</p><small>Updated {n.updated}</small></article>)}{recentNotes.length===0&&<Empty icon={<NotebookPen/>} text="No matching notes. Try a different search or add a new note."/>}</div>
-          </Page>}
-
-          {screen === "settings" && <Page title="Settings" eyebrow="YOUR SPACE, YOUR RULES" subtitle="Keep your workspace comfortable and your data in your control."><div className="two-panels"><Panel title="Workspace" subtitle="Your current setup."><div className="setting-row"><span>Active workspace</span><b>{workspace==="habit"?"Habit OS":"Second Brain"}</b></div><div className="setting-row"><span>Storage</span><b>Saved on this device</b></div><div className="setting-row"><span>App version</span><b>Habit OS 2.0</b></div></Panel><Panel title="Your data" subtitle="Export a copy of your workspace."><p className="settings-copy">Your current entries are stored locally in this browser. Cloud sync and account backup will be added only with a clear, secure setup.</p><button className="btn-primary" onClick={()=>{const blob=new Blob([JSON.stringify(store,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="habit-os-backup.json";a.click();URL.revokeObjectURL(url)}}>Export my data <ArrowRight size={15}/></button></Panel></div></Page>}
+          {page === "settings" && <div className="page-enter"><PageTitle eyebrow="YOUR SPACE, YOUR CHOICES" title="Settings" subtitle="Manage your workspace, appearance and personal data."/><div className="settings-grid"><section className="panel"><PanelHead title="Appearance" subtitle="Choose a comfortable workspace theme."/><div className="setting-row"><div><b>Dark appearance</b><small>Use a calm, low-glare dark theme.</small></div><button className={dark ? "switch on" : "switch"} onClick={() => setDark(v => !v)} aria-label="Toggle dark theme"><span/></button></div></section><section className="panel"><PanelHead title="Your data" subtitle="Your workspace is stored locally on this device."/><p className="settings-copy">Cloud sync is not connected yet. Export regular backups until an account and secure sync provider are configured.</p><div className="settings-actions"><button className="secondary-button" onClick={exportData}><Download size={16}/> Export backup</button><label className="secondary-button file-button"><Upload size={16}/> Restore backup<input type="file" accept="application/json" onChange={e => void importData(e.target.files?.[0])}/></label></div></section><section className="panel"><PanelHead title="Workspace status" subtitle="What is currently available."/><div className="setting-status"><span><i/> Offline storage</span><b>Active</b></div><div className="setting-status"><span><i/> Cloud sync</span><b className="muted">Not connected</b></div><div className="setting-status"><span><i/> AI provider</span><b className="muted">Not configured</b></div></section><section className="panel danger-panel"><PanelHead title="Start fresh" subtitle="Remove all habits, tasks, notes and focus history from this device."/><button className="danger-button" onClick={() => {if(window.confirm("Delete all Habit OS data stored on this device? This cannot be undone unless you have a backup.")){setData(emptyData);localStorage.removeItem(KEY);setToast("Workspace cleared.");}}}><Trash2 size={16}/> Clear workspace data</button></section></div></div>}
         </div>
-        <footer className="hos-footer"><span><span className="footer-mark">●</span> HABIT OS 2.0</span><span>Built for progress, not pressure.</span></footer>
-        <nav className="mobile-bottom-nav">{activeNav.map(item=><NavButton item={item} mobile key={item.id}/>)}<button className="mobile-nav-link" onClick={()=>navigate(workspace==="habit"?"brain-home":"home")}><Layers3 size={19}/><span>{workspace==="habit"?"BRAIN":"HABIT OS"}</span></button></nav>
+        <footer className="app-footer"><span>HABIT OS 2.0</span><span>Built for progress, not pressure.</span><span>LOCAL-FIRST WORKSPACE</span></footer>
       </section>
-      {toast && <div className="hos-toast"><CheckCircle2 size={17}/>{toast}</div>}
+      <nav className="mobile-nav">{nav.slice(0,5).map(item => {const Icon=item.icon;return <button key={item.id} className={page===item.id?"mobile-nav-item active":"mobile-nav-item"} onClick={() => go(item.id)}><Icon size={18}/><span>{item.label}</span></button>;})}<button className={page==="settings"?"mobile-nav-item active":"mobile-nav-item"} onClick={() => go("settings")}><Settings size={18}/><span>Settings</span></button></nav>
+      {toast && <div className="toast"><CheckCircle2 size={16}/>{toast}</div>}
     </main>
   );
 }
 
-function Metric({icon,tone,label,value,foot}:{icon:React.ReactNode;tone:string;label:string;value:string;foot:string}){return <div className="metric-card"><div className={`metric-icon ${tone}`}>{icon}</div><div><span>{label}</span><b>{value}</b><small>{foot}</small></div></div>}
-function Panel({title,subtitle,action,onAction,children}:{title:string;subtitle:string;action?:string;onAction?:()=>void;children:React.ReactNode}){return <section className="hos-panel"><div className="panel-heading"><div><h3>{title}</h3><p>{subtitle}</p></div>{action&&<button className="panel-action" onClick={onAction}>{action}<ChevronRight size={14}/></button>}</div>{children}</section>}
-function Empty({icon,text}:{icon:React.ReactNode;text:string}){return <div className="empty-state"><span>{icon}</span><p>{text}</p></div>}
-function Page({title,eyebrow,subtitle,right,children}:{title:string;eyebrow:string;subtitle:string;right?:React.ReactNode;children:React.ReactNode}){return <><div className="section-heading"><div><div className="eyebrow"><span className="eyebrow-dot"/>{eyebrow}</div><h1>{title}</h1><p>{subtitle}</p></div>{right}</div><div className="page-stack">{children}</div></>}
-function QuickCard({icon,title,value,caption,onClick}:{icon:React.ReactNode;title:string;value:string;caption:string;onClick:()=>void}){return <button className="quick-card" onClick={onClick}><span>{icon}</span><div><small>{title}</small><b>{value}</b><em>{caption}</em></div><ChevronRight size={17}/></button>}
+function Stat({icon,label,value,hint}:{icon:React.ReactNode;label:string;value:string;hint:string}){return <div className="stat-card"><span className="stat-icon">{icon}</span><div><small>{label}</small><strong>{value}</strong><em>{hint}</em></div></div>}
+function PanelHead({title,subtitle,action,onAction}:{title:string;subtitle:string;action?:string;onAction?:()=>void}){return <div className="panel-head"><div><h2>{title}</h2><p>{subtitle}</p></div>{action&&<button className="panel-link" onClick={onAction}>{action}<ArrowRight size={14}/></button>}</div>}
+function PageTitle({eyebrow,title,subtitle}:{eyebrow:string;title:string;subtitle:string}){return <div className="page-title"><div className="eyebrow">{eyebrow}</div><h1>{title}</h1><p>{subtitle}</p></div>}
+function Empty({icon,title,text,action,onAction}:{icon:React.ReactNode;title:string;text:string;action?:string;onAction?:()=>void}){return <div className="empty-state"><span>{icon}</span><b>{title}</b><p>{text}</p>{action&&<button className="text-button" onClick={onAction}>{action}<ArrowRight size={14}/></button>}</div>}
+function TaskRow({task,onToggle,onDelete}:{task:Task;onToggle:()=>void;onDelete?:()=>void}){return <div className={"task-row"+(task.done?" completed":"")}><button className="check-button" onClick={onToggle} aria-label={task.done?"Mark incomplete":"Complete task"}>{task.done?<Check size={15}/>:<Circle size={16}/>}</button><div className="task-copy"><b>{task.title}</b><small>{task.date===today()?"Today":task.date} · {task.priority} priority</small></div><span className={"priority "+task.priority.toLowerCase()}>{task.priority}</span>{onDelete&&<button className="icon-button small" onClick={onDelete} aria-label="Delete task"><Trash2 size={14}/></button>}</div>}
+function HabitRow({habit,done,onToggle,onDelete}:{habit:Habit;done:boolean;onToggle:()=>void;onDelete?:()=>void}){return <div className="habit-row"><button className={done?"habit-check done":"habit-check"} onClick={onToggle} aria-label={done?"Undo habit":"Complete habit"}>{done&&<Check size={14}/>}</button><div><b>{habit.name}</b><small>{habit.note}</small></div>{onDelete&&<button className="icon-button small" onClick={onDelete} aria-label="Delete habit"><Trash2 size={14}/></button>}</div>}
+function Step({n,title,text}:{n:string;title:string;text:string}){return <div className="focus-step"><span>{n}</span><div><b>{title}</b><p>{text}</p></div></div>}
+function InsightCard({icon,label,value,note}:{icon:React.ReactNode;label:string;value:string;note:string}){return <div className="insight-card"><span>{icon}</span><small>{label}</small><strong>{value}</strong><p>{note}</p></div>}

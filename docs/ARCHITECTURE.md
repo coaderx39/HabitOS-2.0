@@ -1,41 +1,35 @@
-# Architecture — Habit OS 2.0
+# Habit OS 2.0 — Architecture
 
 ## Application
-- Next.js App Router, React, TypeScript.
-- Server Components by default; Client Components only where state, browser APIs, or interaction are needed.
-- Feature-oriented modules under `src/features` as the codebase grows; shared UI primitives under `src/components`.
-- Keep domain rules out of page components.
+- Next.js App Router with React and TypeScript.
+- Responsive client workspace in app/components/HabitOSApp.tsx.
+- Design tokens and responsive layout in app/globals.css.
+- PWA manifest via app/manifest.ts; service worker at public/sw.js.
 
-## Data ownership
-- Domain entities: Profile, StudyContext, Habit, HabitLog, Task, CalendarEvent, Subject, Topic, Note, RevisionItem, FocusSession, Reflection, AIInsight.
-- Every user-owned row is scoped to an authenticated user.
-- All dates stored as timezone-aware instants or explicit local-date values according to domain meaning; never infer a user's timezone from server time.
-- Deterministic calculations (due dates, completion totals, revision scheduling) live in tested domain services.
+## Data model
+The current local workspace stores:
+- tasks: title, due date, priority and completion state.
+- habits: name, description and date-keyed completion logs.
+- notes: title, body, tag and update date.
+- sessions: completed focus minutes and date.
 
-## Local-first
-- IndexedDB is the intended durable local store.
-- A repository interface separates UI/domain code from IndexedDB and remote persistence.
-- Mutations are committed locally first, then added to a durable outbox.
-- Sync worker retries idempotently; each mutation has an ID and version.
-- UI distinguishes local-only, syncing, synced, and sync-error states. It never claims a remote write succeeded before confirmation.
-- Conflict policy is entity-specific. Do not apply blanket last-write-wins to all student records.
+The browser storage key is versioned (habitos-2-workspace-v1). JSON export/restore provides a portable backup. Malformed local data is handled without blocking app startup.
 
-## Cloud
-- Supabase Postgres for relational data, Auth for accounts, Storage only when needed.
-- Row Level Security on every exposed user-data table, with separate policies for select/insert/update/delete.
-- Migrations are versioned and reviewed.
-- Privileged keys are server-only. Browser receives only publishable configuration.
-- Guest mode remains local; account linking/migration must be explicit and tested.
+## Offline behavior
+The service worker caches the application shell and same-origin static assets. Core interactions use local browser storage and do not require network access. A first successful visit is needed before the app shell can be available offline.
 
-## AI
-- Server-side provider abstraction.
-- Context retrieval is scoped to the current user and task.
-- Deterministic values are calculated by application code, not guessed by a language model.
-- AI outputs are suggestions with explanations; user confirms before any mutation.
-- Redact unnecessary personal data and provide controls to disable AI features.
+## AI boundary
+app/api/companion/route.ts calls the OpenAI API from the server only. Configure OPENAI_API_KEY and optionally OPENAI_MODEL in the deployment environment. The browser never receives the secret. If no key is configured, the app reports that the provider is unavailable and preserves the rest of the workspace.
 
-## Quality
-- Unit tests for domain calculations and validation.
-- Integration tests for persistence and sync.
-- End-to-end tests for onboarding, habits, planning, focus, notes, revision, export/restore, and recovery.
-- Manual responsive and Android PWA verification before release.
+AI receives a compact summary of current tasks, habits and focus time. It must not invent metrics. The application computes displayed numbers itself.
+
+## Cloud sync boundary
+Cloud sync is not active in this build. The app clearly labels this state and offers export/restore. Before enabling sync, choose an authentication/database provider, define user ownership and row-level access rules, add conflict resolution and deletion semantics, then test multi-device and offline-reconnect cases. Do not expose service-role credentials to the client.
+
+## Security and reliability
+- Validate AI request shape and constrain message history.
+- Keep provider secrets server-side.
+- Treat imported JSON as untrusted and validate its required collections.
+- Use deterministic calculations for insights.
+- Respect reduced-motion preferences and keyboard focus.
+- Never describe local storage as cloud backup.
