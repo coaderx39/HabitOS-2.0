@@ -63,3 +63,12 @@ New rebuild implementation:
 - Added local browser persistence for the current demo data and a user-triggered JSON export.
 - Important: this is a new UI/interaction baseline. It is not yet a full migration of beta's Firebase/cloud sync, AI Coach, reward logic, themes, or every legacy feature. Do not claim those are implemented.
 - Build and Android device testing are pending; verify before user testing.
+
+
+## Rebuild verification update — 14 December 2026
+
+- Production build and TypeScript validation succeeded on Vercel for commit `8a1e3f85d412fe95cd0bf5a506b3d1c90ed7cb51`.
+- Deployment state: READY.
+- Testing URL: https://habitos-2.vercel.app
+- The deployment confirms the app compiles and deploys. It does not certify Android hardware-back behaviour, PWA installation, all responsive layouts, or full end-to-end feature workflows; these still require device acceptance testing.
+- The new baseline intentionally uses local browser storage only. Firebase/cloud sync, beta AI integrations, theme switching and complete feature parity are not yet part of this rebuild.
