@@ -1,0 +1,10 @@
+{
+  "name": "Habit OS",
+  "short_name": "Habit OS",
+  "description": "A calmer, smarter personal operating system for students.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#10131c",
+  "theme_color": "#10131c",
+  "icons": []
+}
