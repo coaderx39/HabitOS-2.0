@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Activity, ArrowDown, ArrowRight, ArrowUpRight, BookOpen, CalendarDays, Check,
+  Activity, ArrowRight, ArrowUpRight, BookOpen, CalendarDays, Check,
   CheckCircle2, ChevronRight, Circle, Clock3, Compass, Download, Flame, Focus,
-  Home, Lightbulb, ListTodo, Menu, MessageCircle, Moon, MoreHorizontal, NotebookPen,
+  Home, Lightbulb, ListTodo, Menu, Moon, MoreHorizontal, NotebookPen,
   Pause, Play, Plus, Search, Settings, Sparkles, Sun, Target, Timer, Trash2,
-  TrendingUp, Upload, X, Zap
+  TrendingUp, Upload, X
 } from "lucide-react";
 
 type Page = "home" | "plan" | "focus" | "knowledge" | "insights" | "companion" | "settings";
@@ -60,6 +60,7 @@ export default function HabitOSApp() {
       const raw = localStorage.getItem(KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<Data> & { dark?: boolean };
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setData({ ...emptyData, ...parsed });
         if (typeof parsed.dark === "boolean") setDark(parsed.dark);
       }
@@ -119,7 +120,10 @@ export default function HabitOSApp() {
   const completedHabits = data.habits.filter(h => h.logs.includes(today())).length;
   const dailyPercent = todaysTasks.length + data.habits.length === 0 ? 0 : Math.round((doneTasks + completedHabits) / (todaysTasks.length + data.habits.length) * 100);
   const filteredNotes = data.notes.filter(n => (n.title + " " + n.body + " " + n.tag).toLowerCase().includes(noteSearch.toLowerCase()));
-  const weekSessions = data.sessions.filter(s => Date.now() - new Date(s.date + "T00:00:00").getTime() < 7 * 86400000);
+  const weekStart = new Date();
+  weekStart.setDate(weekStart.getDate() - 6);
+  const weekStartKey = [weekStart.getFullYear(), String(weekStart.getMonth()+1).padStart(2,"0"), String(weekStart.getDate()).padStart(2,"0")].join("-");
+  const weekSessions = data.sessions.filter(s => s.date >= weekStartKey);
   const weekMinutes = weekSessions.reduce((sum, s) => sum + s.minutes, 0);
 
   const addTask = () => {
@@ -197,11 +201,11 @@ export default function HabitOSApp() {
         <div className="content">
           {page === "home" && <div className="page-enter">
             <div className="welcome-row"><div><div className="eyebrow">YOUR DAY, WITH INTENTION</div><h1>Make today <em>count.</em></h1><p>{dateText}. A clear next step is better than a perfect plan.</p></div><div className="date-stamp"><span>{fmt(new Date().getDate())}</span><small>{new Intl.DateTimeFormat("en",{month:"short"}).format(new Date()).toUpperCase()}</small></div></div>
-            <section className="hero-card"><div className="hero-orb orb-one"/><div className="hero-orb orb-two"/><div className="hero-content"><span className="hero-kicker"><Sparkles size={14}/> YOUR DAILY RESET</span><h2>Progress starts with<br/>one thoughtful action.</h2><p>Choose what matters today. Leave room for life to happen.</p><button className="hero-button" onClick={() => go("plan")}>Shape your day <ArrowRight size={16}/></button></div><div className="hero-progress"><div className="progress-ring" style={{ "--progress": dailyPercent + "%" } as React.CSSProperties}><div><strong>{dailyPercent}%</strong><small>COMPLETED</small></div></div><span>Today's progress</span></div></section>
-            <div className="stat-grid"><Stat icon={<CheckCircle2/>} label="Tasks completed" value={doneTasks + "/" + todaysTasks.length} hint="For today"/><Stat icon={<Target/>} label="Habits completed" value={completedHabits + "/" + data.habits.length} hint="Today's check-ins"/><Stat icon={<Clock3/>} label="Focus this week" value={weekMinutes + " min"} hint="Recorded sessions"/><Stat icon={<Flame/>} label="Notes captured" value={String(data.notes.length)} hint="In your knowledge space"/></div>
-            <div className="home-grid"><section className="panel"><PanelHead title="Today's plan" subtitle="A short list you can actually finish" action="Open plan" onAction={() => go("plan")}/>{todaysTasks.length ? <div className="task-list">{todaysTasks.slice(0,5).map(t => <TaskRow key={t.id} task={t} onToggle={() => toggleTask(t.id)}/>)}</div> : <Empty icon={<ListTodo/>} title="Your day is open" text="Add one meaningful task to get started." action="Create a plan" onAction={() => go("plan")}/>}</section>
+            <section className="hero-card"><div className="hero-orb orb-one"/><div className="hero-orb orb-two"/><div className="hero-content"><span className="hero-kicker"><Sparkles size={14}/> YOUR DAILY RESET</span><h2>Progress starts with<br/>one thoughtful action.</h2><p>Choose what matters today. Leave room for life to happen.</p><button className="hero-button" onClick={() => go("plan")}>Shape your day <ArrowRight size={16}/></button></div><div className="hero-progress"><div className="progress-ring" style={{ "--progress": dailyPercent + "%" } as React.CSSProperties}><div><strong>{dailyPercent}%</strong><small>COMPLETED</small></div></div><span>Today&apos;s progress</span></div></section>
+            <div className="stat-grid"><Stat icon={<CheckCircle2/>} label="Tasks completed" value={doneTasks + "/" + todaysTasks.length} hint="For today"/><Stat icon={<Target/>} label="Habits completed" value={completedHabits + "/" + data.habits.length} hint="Today&apos;s check-ins"/><Stat icon={<Clock3/>} label="Focus this week" value={weekMinutes + " min"} hint="Recorded sessions"/><Stat icon={<Flame/>} label="Notes captured" value={String(data.notes.length)} hint="In your knowledge space"/></div>
+            <div className="home-grid"><section className="panel"><PanelHead title="Today&apos;s plan" subtitle="A short list you can actually finish" action="Open plan" onAction={() => go("plan")}/>{todaysTasks.length ? <div className="task-list">{todaysTasks.slice(0,5).map(t => <TaskRow key={t.id} task={t} onToggle={() => toggleTask(t.id)}/>)}</div> : <Empty icon={<ListTodo/>} title="Your day is open" text="Add one meaningful task to get started." action="Create a plan" onAction={() => go("plan")}/>}</section>
               <section className="panel"><PanelHead title="Daily habits" subtitle="Small actions, repeated often" action="Manage" onAction={() => go("plan")}/>{data.habits.length ? <div className="habit-list">{data.habits.slice(0,5).map(h => <HabitRow key={h.id} habit={h} done={h.logs.includes(today())} onToggle={() => toggleHabit(h.id)}/>)}</div> : <Empty icon={<Activity/>} title="Start with one habit" text="Choose something small enough to repeat." action="Add a habit" onAction={() => go("plan")}/>}</section></div>
-            <section className="quote-strip"><div className="quote-icon"><Lightbulb size={18}/></div><div><b>A useful reminder</b><p>You don't need to fix everything today. Just make the next useful choice.</p></div><span>01 / 01</span></section>
+            <section className="quote-strip"><div className="quote-icon"><Lightbulb size={18}/></div><div><b>A useful reminder</b><p>You don&apos;t need to fix everything today. Just make the next useful choice.</p></div><span>01 / 01</span></section>
           </div>}
 
           {page === "plan" && <div className="page-enter"><PageTitle eyebrow="INTENTION INTO ACTION" title="Your plan" subtitle="Make space for the important things. Keep the list realistic."/><div className="plan-layout"><section className="panel"><PanelHead title="Add a task" subtitle="Give your next action a clear shape."/><div className="form-stack"><label>Task name<input value={taskTitle} onChange={e => setTaskTitle(e.target.value)} onKeyDown={e => e.key === "Enter" && addTask()} placeholder="e.g. Review algebra notes"/></label><div className="form-row"><label>Due date<input type="date" value={taskDate} onChange={e => setTaskDate(e.target.value)}/></label><label>Priority<select value={priority} onChange={e => setPriority(e.target.value as Task["priority"])}><option>Low</option><option>Medium</option><option>High</option></select></label></div><button className="primary-button" onClick={addTask}><Plus size={16}/> Add to plan</button></div></section><section className="panel"><PanelHead title="Build a habit" subtitle="Start small. Make it repeatable."/><div className="form-stack"><label>Habit name<input value={habitTitle} onChange={e => setHabitTitle(e.target.value)} onKeyDown={e => e.key === "Enter" && addHabit()} placeholder="e.g. Read for ten minutes"/></label><button className="secondary-button" onClick={addHabit}><Plus size={16}/> Add habit</button></div><div className="habit-list plan-habits">{data.habits.map(h => <HabitRow key={h.id} habit={h} done={h.logs.includes(today())} onToggle={() => toggleHabit(h.id)} onDelete={() => setData(d => ({ ...d, habits: d.habits.filter(x => x.id !== h.id) }))}/>)}</div></section></div>
